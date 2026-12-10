@@ -1,0 +1,5 @@
+{
+  "name": "SIM Squirrel",
+  "description": "A rigged, animated 3D squirrel mascot (three.js, real-time fur) with a full 3D stage and a pop-in greeting widget.",
+  "requestFramePermissions": []
+}

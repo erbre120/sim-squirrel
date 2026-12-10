@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import SquirrelStage from './components/SquirrelStage';
+import { useSimMascot } from './hooks/useSimMascot';
+import { MODELS, useModelUrl } from './sim/models';
+import type { AnimName, Squirrel } from './sim/squirrel.js';
+
+const ANIMS: { name: AnimName; label: string }[] = [
+  { name: 'SIM_Idle', label: 'Idle' },
+  { name: 'SIM_Wave', label: 'Wave' },
+  { name: 'SIM_Walk', label: 'Walk' },
+  { name: 'SIM_Cheer', label: 'Cheer' },
+];
+
+export default function App() {
+  const stageUrl = useModelUrl(MODELS.full);
+  const [sim, setSim] = useState<Squirrel | null>(null);
+  const [current, setCurrent] = useState<AnimName>('SIM_Idle');
+  const [message, setMessage] = useState('สวัสดีครับ! ยินดีต้อนรับสู่ SIM');
+  const greet = useSimMascot();
+
+  // say hello once, shortly after the page opens
+  useEffect(() => {
+    const t = setTimeout(() => greet('สวัสดีครับ! ยินดีต้อนรับสู่ SIM', { anim: 'SIM_Wave' }), 1500);
+    return () => clearTimeout(t);
+  }, [greet]);
+
+  // keep the buttons in step when a one-shot (Wave, Cheer) returns to Idle
+  useEffect(() => {
+    if (!sim) return;
+    const id = setInterval(() => sim.current && setCurrent(sim.current), 200);
+    return () => clearInterval(id);
+  }, [sim]);
+
+  return (
+    <div className="page">
+      <header>
+        <h1>SIM Squirrel</h1>
+        <p>Drag to orbit, scroll to zoom. The squirrel in the corner is the greeting widget.</p>
+      </header>
+
+      <section className="stage-wrap">
+        {stageUrl && <SquirrelStage className="stage" modelUrl={stageUrl} onReady={setSim} />}
+        {!sim && <div className="stage-loading">Loading squirrel…</div>}
+        <div className="controls">
+          {ANIMS.map((a) => (
+            <button
+              key={a.name}
+              className={current === a.name ? 'on' : ''}
+              disabled={!sim}
+              onClick={() => {
+                sim?.play(a.name);
+                setCurrent(a.name);
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card">
+        <strong>Greeting widget</strong>
+        <div className="row">
+          <input value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Message" />
+        </div>
+        <div className="row">
+          <button className="primary" onClick={() => greet(message, { anim: 'SIM_Wave', duration: 4500 })}>
+            Greet with a wave
+          </button>
+          <button onClick={() => greet(message, { anim: 'SIM_Cheer', duration: 3500 })}>Greet with a cheer</button>
+        </div>
+      </section>
+    </div>
+  );
+}
