@@ -119,8 +119,8 @@ export function createSimMascot({
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
-    renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; // keeps the fur and hoodie saturated
+    renderer.toneMappingExposure = 0.8;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.setAttribute('aria-hidden', 'true');
     renderer.domElement.addEventListener('click', () => hide());
@@ -130,29 +130,31 @@ export function createSimMascot({
     scene = new THREE.Scene(); // no background: the page shows through
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.3;
+    scene.environmentIntensity = 0.6;
     pmrem.dispose();
-    // warm key, cool fill and sky, strong back rims on the fur and ears
+    // warm key, lightly cool fill, near-neutral sky, back rims on the fur and ears
     const aim = new THREE.Object3D();
     aim.position.set(0, 0.5, 0);
     scene.add(aim);
     for (const [color, intensity, x, y, z] of [
-      ['#ffd2a0', 3.0, -1.5, 2.6, 2.2],
-      ['#8fb3ff', 0.8, 2.0, 1.0, 1.6],
-      ['#fff0dc', 6.0, 1.0, 2.2, -2.6],
-      ['#ffd6b0', 3.5, -1.4, 1.6, -2.2],
+      ['#ffd8b0', 2.8, -1.5, 2.6, 2.2],
+      ['#dfe6ff', 0.8, 2.0, 1.0, 1.6],
+      ['#fff0dc', 4.0, 1.0, 2.2, -2.6],
+      ['#ffd6b0', 2.5, -1.4, 1.6, -2.2],
     ]) {
       const l = new THREE.DirectionalLight(color, intensity);
       l.position.set(x, y, z);
       l.target = aim;
       scene.add(l);
     }
-    scene.add(new THREE.HemisphereLight('#a9c6ff', '#7a6a5c', 0.9));
+    scene.add(new THREE.HemisphereLight('#eef1f6', '#8a6650', 1.2));
     scene.add(contactShadow());
 
     camera = new THREE.PerspectiveCamera(30, width / height, 0.05, 20);
-    camera.position.set(0.25, 0.78, 2.55);
-    camera.lookAt(0, 0.56, 0);
+    // framed a little to the right and further back: the big plume tail swings out to the right
+    // when the mascot turns towards the page
+    camera.position.set(0.38, 0.80, 2.75);
+    camera.lookAt(0.13, 0.56, 0);
 
     sim = await loadSquirrel(modelUrl, { fur: { maxShells: fur.shells ?? 8, ...fur }, dracoDecoderPath });
     sim.model.rotation.y = turn;

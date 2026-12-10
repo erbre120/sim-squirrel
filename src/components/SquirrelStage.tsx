@@ -28,8 +28,8 @@ export default function SquirrelStage({ modelUrl, furShells = 24, onReady, class
     // antialias is required: the soft fur edges use MSAA (alpha-to-coverage)
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; // keeps the fur and hoodie saturated
+    renderer.toneMappingExposure = 0.8;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
@@ -39,9 +39,9 @@ export default function SquirrelStage({ modelUrl, furShells = 24, onReady, class
     scene.fog = new THREE.Fog('#dfe3ea', 7, 16);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.3;
+    scene.environmentIntensity = 0.6;
 
-    // light rig: warm key, cool fill, two strong back rims; it turns with the camera
+    // light rig: warm key, lightly cool fill, two back rims; it turns with the camera
     const rig = new THREE.Group();
     const aim = new THREE.Object3D();
     aim.position.set(0, 0.5, 0);
@@ -54,17 +54,17 @@ export default function SquirrelStage({ modelUrl, furShells = 24, onReady, class
       rig.add(l);
       return l;
     };
-    const key = light('#ffd2a0', 3.0, -1.5, 2.6, 2.2);
+    const key = light('#ffd8b0', 2.8, -1.5, 2.6, 2.2);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.left = key.shadow.camera.bottom = -1.5;
     key.shadow.camera.right = key.shadow.camera.top = 1.5;
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.02;
-    light('#8fb3ff', 0.8, 2.0, 1.0, 1.6);
-    light('#fff0dc', 6.0, 1.0, 2.2, -2.6);
-    light('#ffd6b0', 3.5, -1.4, 1.6, -2.2);
-    scene.add(new THREE.HemisphereLight('#a9c6ff', '#7a6a5c', 0.9));
+    light('#dfe6ff', 0.8, 2.0, 1.0, 1.6);
+    light('#fff0dc', 4.0, 1.0, 2.2, -2.6);
+    light('#ffd6b0', 2.5, -1.4, 1.6, -2.2);
+    scene.add(new THREE.HemisphereLight('#eef1f6', '#8a6650', 1.2));
 
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(12, 64).rotateX(-Math.PI / 2),
