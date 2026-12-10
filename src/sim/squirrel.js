@@ -3,7 +3,8 @@
 //   import { loadSquirrel } from './squirrel.js';
 //   const sim = await loadSquirrel('./SIM_Squirrel.glb');
 //   scene.add(sim.model);
-//   sim.play('SIM_Wave');            // SIM_Idle, SIM_Wave, SIM_Walk, SIM_Cheer
+//   sim.play('SIM_Wave');            // see ANIMATIONS below (loops: Idle, Walk, Think, Shy, Sleep)
+//   sim.setMouth('grin');            // 'smile' (closed, default), 'grin' (open, iconic) or 'auto'
 //   ...each frame: sim.update(dt);
 //
 // Fur: Blender's hair strands can't run in a browser, so the GLB carries the groom's fur length per
@@ -19,8 +20,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
-export const ANIMATIONS = ['SIM_Idle', 'SIM_Wave', 'SIM_Walk', 'SIM_Cheer'];
-const LOOPING = new Set(['SIM_Idle', 'SIM_Walk']);
+export const ANIMATIONS = [
+  'SIM_Idle', 'SIM_Wave', 'SIM_Walk', 'SIM_Cheer',
+  'SIM_Think', 'SIM_Curious', 'SIM_Point', 'SIM_Nod', 'SIM_Shrug', 'SIM_Shy', 'SIM_Sleep',
+];
+// Loops keep playing until something else is played; the rest are one-shots that fade back to
+// `then` (SIM_Idle by default) when they end.
+const LOOPING = new Set(['SIM_Idle', 'SIM_Walk', 'SIM_Think', 'SIM_Shy', 'SIM_Sleep']);
+// Two mouths ship in the model: the closed smile and the wide open grin. setMouth('auto') (the
+// default) shows the grin for these clips and the smile for everything else.
+export const MOUTHS = ['auto', 'smile', 'grin'];
+const AUTO_GRIN = new Set(['SIM_Cheer']);
 
 // Ground speed that matches the stride of SIM_Walk (no foot sliding), metres per second.
 export const WALK_SPEED = 0.165;
@@ -63,6 +73,24 @@ export async function loadSquirrel(url, { fur = {}, onProgress, dracoDecoderPath
     }
   });
 
+  // the two mouths: SIM_Head_Smile + SIM_Smile_Line, and SIM_Head_Grin + SIM_Grin_Teeth/Tongue
+  // (collected before the fur is grown: shells are children of their mesh and hide with it)
+  const mouthParts = [];
+  model.traverse((o) => {
+    const m = /(^|_)(Smile|Grin)(_|$)/.exec(o.name);
+    if (m && !/(^|_)(Smile|Grin)(_|$)/.test(o.parent ? o.parent.name : '')) mouthParts.push([o, m[2] === 'Grin' ? 'grin' : 'smile']);
+  });
+  let mouthMode = 'auto';
+  let mouthShown = null;
+  function showMouth(style) {
+    if (style === mouthShown) return;
+    mouthShown = style;
+    for (const [o, s] of mouthParts) o.visible = s === style;
+  }
+  function autoMouth(clipName) {
+    showMouth(mouthMode === 'auto' ? (AUTO_GRIN.has(clipName) ? 'grin' : 'smile') : mouthMode);
+  }
+
   const mixer = new THREE.AnimationMixer(model);
   const actions = {};
   for (const clip of gltf.animations) {
@@ -75,7 +103,7 @@ export async function loadSquirrel(url, { fur = {}, onProgress, dracoDecoderPath
   }
 
   let current = null;
-  let after = 'SIM_Idle'; // what to go back to when a one-shot (wave, cheer) ends
+  let after = 'SIM_Idle'; // what to go back to when a one-shot (wave, cheer, nod...) ends
   function play(name, { fade = 0.25, then = 'SIM_Idle' } = {}) {
     const next = actions[name];
     if (!next) throw new Error(`unknown animation ${name}; have ${Object.keys(actions).join(', ')}`);
@@ -84,6 +112,12 @@ export async function loadSquirrel(url, { fur = {}, onProgress, dracoDecoderPath
     if (current && current !== next) current.fadeOut(fade);
     current = next;
     after = then;
+    autoMouth(name);
+  }
+  function setMouth(style = 'auto') {
+    if (!MOUTHS.includes(style)) throw new Error(`unknown mouth ${style}; use ${MOUTHS.join(', ')}`);
+    mouthMode = style;
+    autoMouth(current ? current.getClip().name : 'SIM_Idle');
   }
   mixer.addEventListener('finished', (e) => {
     if (e.action === current && after) play(after, { fade: 0.35 });
@@ -98,6 +132,11 @@ export async function loadSquirrel(url, { fur = {}, onProgress, dracoDecoderPath
     actions,
     fur: shellFur,
     play,
+    setMouth,
+    /** the mouth setting ('auto', 'smile' or 'grin') */
+    get mouth() {
+      return mouthMode;
+    },
     get current() {
       return current ? current.getClip().name : null;
     },

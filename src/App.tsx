@@ -2,19 +2,27 @@ import { useEffect, useState } from 'react';
 import SquirrelStage from './components/SquirrelStage';
 import { useSimMascot } from './hooks/useSimMascot';
 import { MODELS, useModelUrl } from './sim/models';
-import type { AnimName, Squirrel } from './sim/squirrel.js';
+import type { AnimName, MouthStyle, Squirrel } from './sim/squirrel.js';
 
 const ANIMS: { name: AnimName; label: string }[] = [
   { name: 'SIM_Idle', label: 'Idle' },
   { name: 'SIM_Wave', label: 'Wave' },
   { name: 'SIM_Walk', label: 'Walk' },
   { name: 'SIM_Cheer', label: 'Cheer' },
+  { name: 'SIM_Point', label: 'Point' },
+  { name: 'SIM_Nod', label: 'Nod' },
+  { name: 'SIM_Shrug', label: 'Shrug' },
+  { name: 'SIM_Curious', label: 'Curious' },
+  { name: 'SIM_Think', label: 'Think' },
+  { name: 'SIM_Shy', label: 'Shy' },
+  { name: 'SIM_Sleep', label: 'Sleep' },
 ];
 
 export default function App() {
   const stageUrl = useModelUrl(MODELS.full);
   const [sim, setSim] = useState<Squirrel | null>(null);
   const [current, setCurrent] = useState<AnimName>('SIM_Idle');
+  const [mouth, setMouth] = useState<MouthStyle>('auto');
   const [message, setMessage] = useState('สวัสดีครับ! ยินดีต้อนรับสู่ SIM');
   const greet = useSimMascot();
 
@@ -53,6 +61,21 @@ export default function App() {
               }}
             >
               {a.label}
+            </button>
+          ))}
+        </div>
+        <div className="controls mouth">
+          {(['auto', 'smile', 'grin'] as MouthStyle[]).map((m) => (
+            <button
+              key={m}
+              className={mouth === m ? 'on' : ''}
+              disabled={!sim}
+              onClick={() => {
+                sim?.setMouth(m);
+                setMouth(m);
+              }}
+            >
+              {m === 'auto' ? 'Mouth: auto' : m === 'smile' ? 'Smile' : 'Open grin'}
             </button>
           ))}
         </div>

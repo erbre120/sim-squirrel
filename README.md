@@ -15,9 +15,9 @@
 | `src/sim/*.d.ts` | type ของสองไฟล์ข้างบน เพื่อให้ TypeScript และ Gemini รู้ว่ามีฟังก์ชันอะไรให้ใช้ |
 | `src/sim/models.ts` | ตำแหน่งไฟล์โมเดล โหลดจาก `public/models/` ก่อน ถ้าไม่มีจะใช้ `CDN_BASE` แทน |
 | `src/components/SquirrelStage.tsx` | component ฉาก 3D (`onReady` จะส่งตัวกระรอกกลับมาให้สั่งงาน) |
-| `src/hooks/useSimMascot.ts` | hook ของวิดเจ็ต คืนค่าเป็นฟังก์ชัน `greet(message, { anim, duration })` |
+| `src/hooks/useSimMascot.ts` | hook ของวิดเจ็ต คืนค่าเป็นฟังก์ชัน `greet(message, { anim, duration, mouth })` |
 | `src/App.tsx` | หน้าเดโม |
-| `public/models/` | `SIM_Squirrel.glb` (6 MB, ตัวเต็ม) และ `SIM_Squirrel_widget.glb` (0.8 MB, Draco) |
+| `public/models/` | `SIM_Squirrel.glb` (9 MB, ตัวเต็ม) และ `SIM_Squirrel_widget.glb` (1.6 MB, Draco) |
 
 ## ขั้นตอน
 
@@ -69,9 +69,11 @@ This project has a 3D squirrel mascot built with three.js 0.170.0.
 Keep src/sim/squirrel.js and src/sim/widget.js unchanged (they contain custom fur shaders);
 use them through their .d.ts types.
 - <SquirrelStage modelUrl onReady={(sim) => ...}> renders the full 3D scene.
-  sim.play('SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer'); move sim.model to animate it
+  sim.play('SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer' | 'SIM_Think' | 'SIM_Curious' | 'SIM_Point'
+           | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep'); move sim.model to animate it
+  sim.setMouth('auto' | 'smile' | 'grin'): closed smile, the iconic open grin, or auto (grin for SIM_Cheer).
   (walk at WALK_SPEED = 0.165 m/s so the feet don't slide).
-- useSimMascot() returns greet(message, { anim, duration }) for the bottom-right greeting widget.
+- useSimMascot() returns greet(message, { anim, duration, mouth }) for the bottom-right greeting widget.
 - Model files are resolved by src/sim/models.ts.
 Now: <อธิบายสิ่งที่อยากให้สร้าง เช่น "a quiz app where the squirrel cheers on correct answers">
 ```

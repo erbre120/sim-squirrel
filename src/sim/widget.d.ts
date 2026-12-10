@@ -1,5 +1,5 @@
 // Types for widget.js (keep widget.js unchanged).
-import type { AnimName, FurOptions, Squirrel } from './squirrel.js';
+import type { AnimName, FurOptions, MouthStyle, Squirrel } from './squirrel.js';
 
 export interface MascotOptions {
   /** GLB to load on first use (default './SIM_Squirrel_widget.glb') */
@@ -20,7 +20,7 @@ export interface MascotOptions {
 
 export interface SimMascot {
   /** slide up, say `message`, play `anim`, slide away after `duration` ms; resolves when gone */
-  greet(message: string, options?: { anim?: AnimName; duration?: number }): Promise<void>;
+  greet(message: string, options?: { anim?: AnimName; duration?: number; mouth?: MouthStyle }): Promise<void>;
   hide(): Promise<void>;
   /** create the canvas and load the model now instead of on the first greet */
   preload(): Promise<void>;

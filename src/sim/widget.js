@@ -187,10 +187,11 @@ export function createSimMascot({
 
   /**
    * Slide up, show `message`, play `anim` (then idle), and slide away after `duration` ms.
+   * `mouth`: 'auto' (default: the open grin for SIM_Cheer, the closed smile otherwise), 'smile' or 'grin'.
    * Calling it again while shown replaces the message and restarts the timer.
    * Resolves when the mascot has gone (or was replaced by a newer greet).
    */
-  async function greet(message, { anim = 'SIM_Wave', duration = 4500 } = {}) {
+  async function greet(message, { anim = 'SIM_Wave', duration = 4500, mouth = 'auto' } = {}) {
     const my = ++token;
     await preload();
     if (my !== token) return; // a newer greet() or hide() took over while loading
@@ -201,6 +202,7 @@ export function createSimMascot({
     root.hidden = false;
     root.classList.remove('is-leaving');
     startLoop();
+    sim.setMouth(mouth);
     sim.play(anim, { then: 'SIM_Idle' });
     if (!shown) {
       shown = true;

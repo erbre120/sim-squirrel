@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { AnimName } from '../sim/squirrel.js';
+import type { AnimName, MouthStyle } from '../sim/squirrel.js';
 import { createSimMascot, type MascotOptions, type SimMascot } from '../sim/widget.js';
 import { MODELS, resolveModelUrl } from '../sim/models';
 
 /**
- * The pop-in greeting mascot (bottom-right corner). Returns greet(message, { anim, duration }).
+ * The pop-in greeting mascot (bottom-right corner). Returns greet(message, { anim, duration, mouth }).
  * Nothing loads until the first greet; it stops rendering while hidden.
  */
 export function useSimMascot(options: Omit<MascotOptions, 'modelUrl'> = {}) {
@@ -26,7 +26,7 @@ export function useSimMascot(options: Omit<MascotOptions, 'modelUrl'> = {}) {
     };
   }, []);
 
-  return useCallback(async (message: string, opts?: { anim?: AnimName; duration?: number }) => {
+  return useCallback(async (message: string, opts?: { anim?: AnimName; duration?: number; mouth?: MouthStyle }) => {
     const mascot = await ready.current;
     await mascot?.greet(message, opts);
   }, []);

@@ -1,8 +1,14 @@
 // Types for squirrel.js (generated from the Blender project; keep squirrel.js unchanged).
 import type * as THREE from 'three';
 
-export type AnimName = 'SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer';
+export type AnimName =
+  | 'SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer'
+  | 'SIM_Think' | 'SIM_Curious' | 'SIM_Point' | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep';
 export const ANIMATIONS: readonly AnimName[];
+
+/** 'smile': closed smile (default face); 'grin': the wide open grin; 'auto': grin for SIM_Cheer, smile otherwise. */
+export type MouthStyle = 'auto' | 'smile' | 'grin';
+export const MOUTHS: readonly MouthStyle[];
 
 /** Ground speed of SIM_Walk in metres per second (move the model at this speed: no foot sliding). */
 export const WALK_SPEED: number;
@@ -43,8 +49,11 @@ export interface Squirrel {
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
   fur: ShellFur;
-  /** cross-fade to an animation; one-shots (Wave, Cheer) return to `then` (default SIM_Idle) */
+  /** cross-fade to an animation; one-shots (Wave, Cheer, Nod...) return to `then` (default SIM_Idle) */
   play(name: AnimName, options?: { fade?: number; then?: AnimName | null }): void;
+  /** show the closed smile, the open grin, or pick per animation ('auto', the default) */
+  setMouth(style?: MouthStyle): void;
+  readonly mouth: MouthStyle;
   readonly current: AnimName | null;
   /** call every frame with the frame time in seconds */
   update(dt: number): void;

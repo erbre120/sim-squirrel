@@ -45,9 +45,15 @@ header p {
 .controls {
   position: absolute;
   left: 12px;
+  right: 12px;
   top: 12px;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+.controls.mouth {
+  top: auto;
+  bottom: 12px;
 }
 button {
   font: inherit;
