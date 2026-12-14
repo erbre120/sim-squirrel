@@ -16,6 +16,7 @@ const ANIMS: { name: AnimName; label: string }[] = [
   { name: 'SIM_Think', label: 'Think' },
   { name: 'SIM_Shy', label: 'Shy' },
   { name: 'SIM_Sleep', label: 'Sleep' },
+  { name: 'SIM_SixSeven', label: '6-7' },
 ];
 
 export default function App() {

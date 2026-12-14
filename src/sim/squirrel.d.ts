@@ -3,7 +3,8 @@ import type * as THREE from 'three';
 
 export type AnimName =
   | 'SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer'
-  | 'SIM_Think' | 'SIM_Curious' | 'SIM_Point' | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep';
+  | 'SIM_Think' | 'SIM_Curious' | 'SIM_Point' | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep'
+  | 'SIM_SixSeven';
 export const ANIMATIONS: readonly AnimName[];
 
 /** 'smile': closed smile (default face); 'grin': the wide open grin; 'auto': grin for SIM_Cheer, smile otherwise. */

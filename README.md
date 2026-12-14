@@ -70,7 +70,7 @@ Keep src/sim/squirrel.js and src/sim/widget.js unchanged (they contain custom fu
 use them through their .d.ts types.
 - <SquirrelStage modelUrl onReady={(sim) => ...}> renders the full 3D scene.
   sim.play('SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer' | 'SIM_Think' | 'SIM_Curious' | 'SIM_Point'
-           | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep'); move sim.model to animate it
+           | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep' | 'SIM_SixSeven'); move sim.model to animate it
   sim.setMouth('auto' | 'smile' | 'grin'): closed smile, the iconic open grin, or auto (grin for SIM_Cheer).
   (walk at WALK_SPEED = 0.165 m/s so the feet don't slide).
 - useSimMascot() returns greet(message, { anim, duration, mouth }) for the bottom-right greeting widget.

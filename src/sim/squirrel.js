@@ -23,10 +23,11 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 export const ANIMATIONS = [
   'SIM_Idle', 'SIM_Wave', 'SIM_Walk', 'SIM_Cheer',
   'SIM_Think', 'SIM_Curious', 'SIM_Point', 'SIM_Nod', 'SIM_Shrug', 'SIM_Shy', 'SIM_Sleep',
+  'SIM_SixSeven', // the "6 7" meme: paws palm up, bobbing in turn (loops)
 ];
 // Loops keep playing until something else is played; the rest are one-shots that fade back to
 // `then` (SIM_Idle by default) when they end.
-const LOOPING = new Set(['SIM_Idle', 'SIM_Walk', 'SIM_Think', 'SIM_Shy', 'SIM_Sleep']);
+const LOOPING = new Set(['SIM_Idle', 'SIM_Walk', 'SIM_Think', 'SIM_Shy', 'SIM_Sleep', 'SIM_SixSeven']);
 // Two mouths ship in the model: the closed smile and the wide open grin. setMouth('auto') (the
 // default) shows the grin for these clips and the smile for everything else.
 export const MOUTHS = ['auto', 'smile', 'grin'];
