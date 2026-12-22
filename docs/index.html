@@ -77,6 +77,10 @@
   <label>Wander about <input id="roam" type="checkbox" checked></label>
   <label>Look at the pointer <input id="gaze" type="checkbox" checked></label>
   <label>Camera follows <input id="follow" type="checkbox" checked></label>
+  <h2>Quality</h2>
+  <div class="seg" id="qualities">
+    <button data-q="auto">Auto</button><button data-q="light">Light</button><button data-q="full">Full</button>
+  </div>
   <h2>Fur</h2>
   <label>Length <input id="furlen" type="range" min="0" max="180" value="100"></label>
   <label>Layers <input id="shells" type="range" min="0" max="40" value="28"></label>
@@ -109,7 +113,13 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 let outfit = ['christmas', 'none'].includes(params.get('outfit')) ? params.get('outfit') : 'auto';
 const isWinter = () => (outfit === 'auto' ? seasonalOutfit() : outfit) === 'christmas';
-const world = createWorld(renderer, scene, { winter: isWinter() });
+// phones get the light build: the same SIM with a quarter of the triangles, thinner fur layers, a simpler forest.
+// ?quality=light|full overrides it, and so does the choice under Settings
+const stored = (() => { try { return localStorage.getItem('simQuality'); } catch { return null; } })();
+const quality = [params.get('quality'), stored].find((q) => ['auto', 'light', 'full'].includes(q)) ?? 'auto';
+const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
+const light = quality === 'auto' ? phone : quality === 'light';
+const world = createWorld(renderer, scene, { winter: isWinter(), light });
 
 const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 60);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -130,8 +140,9 @@ addEventListener('resize', () => {
 
 // ---------------------------------------------------------------- squirrel
 const status = $('status');
-const sim = await loadSquirrel('./SIM_Squirrel.glb', {
+const sim = await loadSquirrel(light ? './SIM_Squirrel_widget.glb' : './SIM_Squirrel.glb', {
   outfit,
+  fur: light ? { shells: 14, maxShells: 18 } : {},
   onProgress: (e) => { if (e.total) status.textContent = `Loading SIM… ${Math.round((100 * e.loaded) / e.total)}%`; },
 });
 scene.add(sim.model);
@@ -248,12 +259,20 @@ $('gloss').oninput = (e) => (U.uGloss.value = e.target.value / 100);
 $('wind').oninput = (e) => (U.uWind.value = e.target.value / 100);
 
 // ---------------------------------------------------------------- quality follows the machine
-const LEVELS = [
+// px: canvas pixels per CSS pixel. It never goes down to 1 on a sharp screen: that looks blurry, and thinner
+// fur saves more. Phones start in the middle and work their way up when there is room to spare.
+const LEVELS = light ? [
+  { px: 3, shells: 16, furShadow: false },
+  { px: 2.5, shells: 16, furShadow: false },
+  { px: 2, shells: 14, furShadow: false },
+  { px: 1.75, shells: 12, furShadow: false },
+  { px: 1.5, shells: 9, furShadow: false },
+] : [
   { px: 2, shells: 28, furShadow: true },
   { px: 1.75, shells: 24, furShadow: true },
-  { px: 1.5, shells: 20, furShadow: false },
-  { px: 1.25, shells: 16, furShadow: false },
-  { px: 1, shells: 13, furShadow: false },
+  { px: 1.5, shells: 18, furShadow: false },
+  { px: 1.5, shells: 13, furShadow: false },
+  { px: 1.25, shells: 10, furShadow: false },
 ];
 let level = 0;
 let fast = 0;
@@ -270,10 +289,26 @@ function setLevel(i) {
   }
   sim.fur.layers.forEach((l) => l.meshes.forEach((m) => (m.receiveShadow = L.furShadow)));
 }
-setLevel(0);
+$('shells').max = sim.fur.maxShells;
+setLevel(light ? 2 : 0);
+if (light) {
+  renderer.shadowMap.autoUpdate = false; // every other frame is enough
+  sim.model.traverse((o) => { // small things need no shadow of their own
+    if (!o.isMesh || !o.castShadow) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (o.geometry.boundingSphere.radius < 0.07) o.castShadow = false;
+  });
+}
+segment('qualities', 'q', (q) => {
+  try { localStorage.setItem('simQuality', q); } catch { /* private window: the address keeps it */ }
+  const to = new URL(location.href);
+  to.searchParams.set('quality', q);
+  location.replace(to);
+})(quality);
 
 // ---------------------------------------------------------------- loop
 const clock = new THREE.Clock();
+let tick = 0;
 let frames = 0, acc = 0, slow = 0, settled = 0;
 const lastPos = new THREE.Vector3();
 const eased = new THREE.Vector3();
@@ -300,10 +335,12 @@ renderer.setAnimationLoop(() => {
   controls.update();
   if (camera.position.y < 0.12) camera.position.y = 0.12;
   world.update(dt, sim.model.position, camera);
+  if (light) renderer.shadowMap.needsUpdate = tick++ % 2 === 0;
   renderer.render(scene, camera);
   buttons.forEach((b) => b.classList.toggle('on', b.dataset.a === sim.current));
+  if (real > 0.25) { frames = 0; acc = 0; slow = 0; before = 0; return; } // the browser paused or throttled the page: says nothing about the machine
   frames++; acc += real; settled += real;
-  if (acc > 0.75) {
+  if (acc > 1) {
     const fps = frames / acc;
     $('fps').textContent = `${Math.round(fps)} fps, detail ${LEVELS.length - level}/${LEVELS.length}`;
     if (settled > 2.5 && document.visibilityState === 'visible') {
@@ -314,7 +351,7 @@ renderer.setAnimationLoop(() => {
       before = 0;
       slow = fps < 42 ? slow + 1 : 0;
       fast = fps > 57 ? fast + 1 : 0;
-      if (slow >= 2 && level < LEVELS.length - 1 && !locked) { setLevel(level + 1); before = fps; slow = 0; settled = 1; }
+      if (slow >= 2 && level < LEVELS.length - 1 && !locked) { setLevel(level + 1); before = fps; slow = 0; settled = 1; if (ups) ups = 9; } // finer was too much: no more tries
       else if (fast >= 8 && level > 0 && ups < 4) { setLevel(level - 1); fast = 0; settled = 0; ups++; } // room to spare: try finer again
     }
     frames = 0; acc = 0;

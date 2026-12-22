@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const ANIMATIONS = [
   'SIM_Idle', 'SIM_Wave', 'SIM_Walk', 'SIM_Cheer',
@@ -799,6 +800,9 @@ export class ShellFur {
       // models exported before the comb was stored: fur stands up
       g.setAttribute('furDir', g.getAttribute('_furdir') ?? new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3), 3));
       src.material = this._skin(src.material);
+      this.sources.push(src);
+    }
+    for (const [src, g] of this._bundles(found)) {
       this.layers.forEach((L, i) => {
         const shell = new THREE.SkinnedMesh(g, L.mat);
         shell.bind(src.skeleton, src.bindMatrix);
@@ -811,9 +815,26 @@ export class ShellFur {
         src.add(shell);
         L.meshes.push(shell);
       });
-      this.sources.push(src);
     }
     this.setShells(this.count);
+  }
+
+  // Parts that always show together share one fur mesh, so a layer takes 3 draw calls and not 11.
+  // The mouths, and what an outfit hides or brings, keep their own.
+  _bundles(found) {
+    const alone = new Set(Object.values(SEASONS).flatMap((s) => s.hides));
+    const first = found.find((o) => /^SIM_Body/.test(o.name));
+    const together = !first ? [] : found.filter((o) => !/_(Smile|Grin)/.test(o.name) && !alone.has(o.name)
+      && o.skeleton === first.skeleton && o.bindMatrix.equals(first.bindMatrix));
+    if (together.length < 2) return found.map((o) => [o, o.geometry]);
+    const need = ['position', 'normal', 'color', 'skinIndex', 'skinWeight', 'furLen', 'furDir'];
+    const merged = mergeGeometries(together.map((o) => {
+      const g = new THREE.BufferGeometry().setIndex(o.geometry.index);
+      for (const n of need) if (o.geometry.getAttribute(n)) g.setAttribute(n, o.geometry.getAttribute(n));
+      return g;
+    }));
+    if (!merged) return found.map((o) => [o, o.geometry]); // the parts do not match: one by one
+    return [[first, merged], ...found.filter((o) => !together.includes(o)).map((o) => [o, o.geometry])];
   }
 
   /** take the fur off the meshes under `root` again */

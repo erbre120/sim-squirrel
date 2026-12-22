@@ -77,7 +77,8 @@ const LOOK = {
   },
 };
 
-export function createWorld(renderer, scene, { winter = false } = {}) {
+// `light`: the same place with fewer blades, leaves and hidden triangles, for phones and small computers
+export function createWorld(renderer, scene, { winter = false, light: lite = false } = {}) {
   const world = new THREE.Group();
   scene.add(world);
 
@@ -111,11 +112,11 @@ export function createWorld(renderer, scene, { winter = false } = {}) {
   sun.position.set(-2.4, 3.6, 2.9);
   sun.target = aim;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -1.7, right: 1.7, top: 1.7, bottom: -1.7, near: 0.5, far: 10 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
-  sun.shadow.radius = 5;
+  sun.shadow.radius = lite ? 3 : 5;
   rig.add(sun);
   const back = new THREE.Group(); // turns with the camera: outlines the fur from behind, wherever you look from
   rig.add(back);
@@ -176,7 +177,7 @@ float fbm(vec2 p){ return 0.5 * n2(p) + 0.27 * n2(p * 2.1 + 7.0) + 0.15 * n2(p *
   vec3 snow = mix(vec3(0.70, 0.77, 0.90), vec3(0.93, 0.95, 0.99), smoothstep(0.25, 0.75, b * 0.5 + a * 0.5)) * (0.96 + 0.06 * fine);
   diffuseColor.rgb = mix(g, snow, uSnow);
 }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      .replace('#include <normal_fragment_maps>', lite ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
 { // small bumps, from the slope of the same noise
   float e = 0.004; vec2 q = vW.xz; float k = mix(26.0, 7.0, uSnow);
   float h0 = fbm(q * k), hx = fbm((q + vec2(e, 0.0)) * k), hz = fbm((q + vec2(0.0, e)) * k);
@@ -236,7 +237,7 @@ diffuseColor.rgb *= mix(0.42, 1.25, vT); diffuseColor.rgb = mix(diffuseColor.rgb
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vT * 0.10 * (1.0 - uSnow);');
   };
-  const GRASS = 26000;
+  const GRASS = lite ? 11000 : 26000;
   const grass = new THREE.InstancedMesh(blade, grassMat, GRASS);
   {
     const R = rng(11);
@@ -252,7 +253,7 @@ diffuseColor.rgb *= mix(0.42, 1.25, vT); diffuseColor.rgb = mix(diffuseColor.rgb
       const h = (0.022 + 0.030 * R()) * (1 - open) + open * (0.05 + 0.13 * R() * (0.5 + tuft));
       p.set(x, groundHeight(x, z) - 0.004, z);
       q.setFromEuler(e.set((R() - 0.5) * 0.7, R() * Math.PI * 2, (R() - 0.5) * 0.7));
-      s.set(0.007 + 0.007 * R() + 0.004 * open, h, h * 1.6);
+      s.set((0.007 + 0.007 * R() + 0.004 * open) * (lite ? 1.4 : 1), h, h * 1.6);
       grass.setMatrixAt(n, m.compose(p, q, s));
       grass.setColorAt(n, c.copy(dark).lerp(light, 0.25 + 0.75 * R() * (0.4 + tuft)).lerp(dry, R() < 0.12 ? 0.7 : 0));
       n++;
@@ -291,7 +292,7 @@ diffuseColor.rgb *= mix(0.42, 1.25, vT); diffuseColor.rgb = mix(diffuseColor.rgb
     return plain(paint(g, (x, y, z) => col('#6b4a33').lerp(col('#a08163'), noise(x * 14 + seed, y * 3, z * 14) * 0.8).lerp(col('#6f7d3a'), Math.max(0, 0.45 - y * 0.35))));
   }
   function blob(r, seed, c0, c1) {
-    const g = ball(r, 11);
+    const g = ball(r, lite ? 5 : 11);
     const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r;
@@ -339,7 +340,7 @@ diffuseColor.rgb *= mix(0.42, 1.25, vT); diffuseColor.rgb = mix(diffuseColor.rgb
     const rot = new THREE.Matrix4().makeRotationY(ry).setPosition(x, groundHeight(x, z), z);
     const a0 = col(c0), a1 = col(c1);
     for (const [cx, cy, cz, r] of crowns) {
-      const n = Math.round(density * r * r * s);
+      const n = Math.round(density * r * r * s * (lite ? 0.55 : 1));
       for (let i = 0; i < n; i++) {
         const u = Q() * 2 - 1, a = Q() * 6.283, k = Math.sqrt(1 - u * u);
         const dir = new THREE.Vector3(k * Math.cos(a), u, k * Math.sin(a));
@@ -347,7 +348,7 @@ diffuseColor.rgb *= mix(0.42, 1.25, vT); diffuseColor.rgb = mix(diffuseColor.rgb
         if (p.y < 0.02) continue;
         dir.transformDirection(rot);
         const lit = THREE.MathUtils.clamp(0.46 + 0.42 * dir.y + 0.45 * (Q() - 0.5), 0, 1);
-        cards.push({ p, n: dir, size: (0.30 + 0.16 * Q()) * Math.sqrt(s), color: a0.clone().lerp(a1, lit) });
+        cards.push({ p, n: dir, size: (0.30 + 0.16 * Q()) * Math.sqrt(s) * (lite ? 1.3 : 1), color: a0.clone().lerp(a1, lit) });
       }
     }
   }
@@ -528,7 +529,7 @@ transformed.z += 0.10 * position.y * sin(uTime * 1.6 + at.x * 2.0 + at.y * 3.0);
     return mergeGeometries(parts);
   };
   for (const [c, seed] of [['#fdf6ea', 21], ['#f4c6d6', 33], ['#cfd6ff', 45]]) {
-    const n = 46, f = new THREE.InstancedMesh(flowerGeo(c), solid, n), Q = rng(seed), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const n = lite ? 20 : 46, f = new THREE.InstancedMesh(flowerGeo(c), solid, n), Q = rng(seed), m = new THREE.Matrix4(), q = new THREE.Quaternion();
     for (let i = 0; i < n; i++) {
       const cx = [-2.6, 2.6, -1.4, 3.3, 0.4][i % 5], cz = [-2.2, -2.9, 2.9, 0.2, -4.2][i % 5];
       const x = cx + (Q() - 0.5) * 1.9, z = cz + (Q() - 0.5) * 1.6;
@@ -707,7 +708,7 @@ transformed.z += 0.10 * position.y * sin(uTime * 1.6 + at.x * 2.0 + at.y * 3.0);
     groundU.uSnow.value = on ? 1 : 0;
     summer.visible = !on;
     wintry.visible = on;
-    grass.count = on ? 5200 : GRASS;
+    grass.count = on ? GRASS / 5 : GRASS;
     // reflections and soft fill come from the same sky, plus two window-like panels that give the eyes a catch-light
     const s = new THREE.Scene();
     const dome = sky.clone();

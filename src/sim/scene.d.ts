@@ -13,5 +13,5 @@ export interface World {
 }
 
 /** A small forest clearing (snowy with a decorated tree in winter): sky, light, ground, grass, trees. */
-export function createWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, options?: { winter?: boolean }): World;
+export function createWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, options?: { winter?: boolean; light?: boolean }): World;
 export function groundHeight(x: number, z: number): number;
