@@ -1,5 +1,5 @@
 // Types for widget.js (keep widget.js unchanged).
-import type { AnimName, FurOptions, MouthStyle, Squirrel } from './squirrel.js';
+import type { AnimName, FurOptions, MouthStyle, OutfitName, Squirrel } from './squirrel.js';
 
 export interface MascotOptions {
   /** GLB to load on first use (default './SIM_Squirrel_widget.glb') */
@@ -11,8 +11,13 @@ export interface MascotOptions {
   right?: number;
   bottom?: number;
   zIndex?: number;
-  /** default { shells: 8 } */
+  /** default { shells: 14 } */
   fur?: FurOptions;
+  /** default 'auto': Christmas outfit in season */
+  outfit?: OutfitName;
+  outfitUrls?: Partial<Record<'christmas', string>>;
+  /** eyes and head follow the mouse over the page (default true) */
+  watchPointer?: boolean;
   /** yaw in radians; negative turns the mascot towards the page (default -0.35) */
   turn?: number;
   dracoDecoderPath?: string;

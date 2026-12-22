@@ -4,20 +4,20 @@
 เตรียมไว้ให้ push ขึ้น GitHub แล้ว import เข้า Google AI Studio (Build mode) ด้วย **+ → Import from GitHub**
 
 ในหน้าเดโมมีสองส่วน
-- **ฉาก 3D:** กระรอกตัวเต็มพร้อมขน หมุนกล้องได้ และมีปุ่ม Idle / Wave / Walk / Cheer
+- **ฉาก 3D:** กระรอกตัวเต็มพร้อมขนในฉากป่า คลิกพื้นให้เดินไปหา หมุนกล้องได้ และมีปุ่มครบทุกท่า ช่วง 1 ธ.ค. ถึง 1 ม.ค. ฉากมีหิมะและน้องซิมใส่ชุดคริสต์มาสเอง
 - **วิดเจ็ตทักทาย:** โผล่ขึ้นมาที่มุมขวาล่างพร้อมข้อความ แล้วเลื่อนหายไปเอง
 
 ## โครงสร้าง
 
 | ไฟล์ | คืออะไร |
 |---|---|
-| `src/sim/squirrel.js`, `src/sim/widget.js` | โมดูลตัวละครและวิดเจ็ต (มี shader ขนอยู่ข้างใน) **ห้ามแก้** |
-| `src/sim/*.d.ts` | type ของสองไฟล์ข้างบน เพื่อให้ TypeScript และ Gemini รู้ว่ามีฟังก์ชันอะไรให้ใช้ |
+| `src/sim/squirrel.js`, `src/sim/widget.js`, `src/sim/scene.js` | โมดูลตัวละคร วิดเจ็ต และฉากป่า (มี shader ขนอยู่ข้างใน) **ห้ามแก้** |
+| `src/sim/*.d.ts` | type ของไฟล์ข้างบน เพื่อให้ TypeScript และ Gemini รู้ว่ามีฟังก์ชันอะไรให้ใช้ |
 | `src/sim/models.ts` | ตำแหน่งไฟล์โมเดล โหลดจาก `public/models/` ก่อน ถ้าไม่มีจะใช้ `CDN_BASE` แทน |
 | `src/components/SquirrelStage.tsx` | component ฉาก 3D (`onReady` จะส่งตัวกระรอกกลับมาให้สั่งงาน) |
 | `src/hooks/useSimMascot.ts` | hook ของวิดเจ็ต คืนค่าเป็นฟังก์ชัน `greet(message, { anim, duration, mouth })` |
 | `src/App.tsx` | หน้าเดโม |
-| `public/models/` | `SIM_Squirrel.glb` (9 MB, ตัวเต็ม) และ `SIM_Squirrel_widget.glb` (1.6 MB, Draco) |
+| `public/models/` | `SIM_Squirrel.glb` (10 MB, ตัวเต็ม), `SIM_Squirrel_widget.glb` (1.8 MB, Draco) และ `SIM_Christmas.glb` (0.1 MB, ชุดคริสต์มาส โหลดเฉพาะช่วงเทศกาล) |
 
 ## ขั้นตอน
 
@@ -66,13 +66,14 @@ export const CDN_BASE = 'https://cdn.jsdelivr.net/gh/<ชื่อผู้ใ�
 
 ```text
 This project has a 3D squirrel mascot built with three.js 0.170.0.
-Keep src/sim/squirrel.js and src/sim/widget.js unchanged (they contain custom fur shaders);
+Keep src/sim/squirrel.js, src/sim/widget.js and src/sim/scene.js unchanged (they contain custom fur shaders);
 use them through their .d.ts types.
 - <SquirrelStage modelUrl onReady={(sim) => ...}> renders the full 3D scene.
   sim.play('SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer' | 'SIM_Think' | 'SIM_Curious' | 'SIM_Point'
-           | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep' | 'SIM_SixSeven'); move sim.model to animate it
+           | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep' | 'SIM_SixSeven' | 'SIM_Prowl' | 'SIM_Scamper');
+  sim.goTo(x, z) walks there (scampers on all fours when it is far); sim.lookAt(vector3) follows a point;
+  sim.setOutfit('auto' | 'christmas' | 'none'): auto = Christmas outfit from 1 Dec to 1 Jan.
   sim.setMouth('auto' | 'smile' | 'grin'): closed smile, the iconic open grin, or auto (grin for SIM_Cheer).
-  (walk at WALK_SPEED = 0.165 m/s so the feet don't slide).
 - useSimMascot() returns greet(message, { anim, duration, mouth }) for the bottom-right greeting widget.
 - Model files are resolved by src/sim/models.ts.
 Now: <อธิบายสิ่งที่อยากให้สร้าง เช่น "a quiz app where the squirrel cheers on correct answers">
@@ -96,4 +97,4 @@ npm run dev
 
 - **ต้องเปิด antialias:** renderer ต้องสร้างด้วย `{ antialias: true }` เพราะขนใช้ MSAA ทำปลายขนให้นุ่ม
 - **ไฟล์ widget ต้องโหลดตัวถอด Draco:** ครั้งแรกจะดึงจาก `https://www.gstatic.com/draco/...` จึงต้องต่อเน็ต
-- **ไฟล์ต้นฉบับอยู่ที่โปรเจกต์หลัก:** `squirrel.js`, `widget.js` และไฟล์ `.glb` ถูกคัดลอกมาจากโฟลเดอร์ `web/` ถ้าแก้หรือ export ใหม่ ให้คัดลอกมาทับอีกครั้ง
+- **ไฟล์ต้นฉบับอยู่ที่โปรเจกต์หลัก:** `squirrel.js`, `widget.js`, `scene.js` และไฟล์ `.glb` ถูกคัดลอกมาจากโฟลเดอร์ `web/` ถ้าแก้หรือ export ใหม่ ให้คัดลอกมาทับอีกครั้ง

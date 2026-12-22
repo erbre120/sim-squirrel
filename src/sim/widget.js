@@ -23,7 +23,7 @@ const CSS = `
 .sim-mascot.is-shown .sim-mascot__stage { transform: translateY(0); }
 .sim-mascot.is-leaving .sim-mascot__stage { transition: transform 420ms cubic-bezier(.55, 0, .75, .2); }
 .sim-mascot canvas { display: block; width: 100%; height: 100%; pointer-events: auto; cursor: pointer; }
-.sim-mascot__bubble { position: absolute; right: 58%; bottom: 74%; max-width: 230px; width: max-content;
+.sim-mascot__bubble { position: absolute; right: 50%; bottom: 86%; max-width: min(230px, calc(100vw - 150px)); width: max-content;
   padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #fff; color: #1d2433;
   box-shadow: 0 8px 28px rgba(20, 30, 60, .18); pointer-events: auto; cursor: pointer;
   opacity: 0; transform: translateY(8px) scale(.92); transform-origin: 100% 100%;
@@ -72,7 +72,10 @@ function contactShadow() {
  * @param {number} [opts.right]      distance from the viewport's right / bottom edge, px
  * @param {number} [opts.bottom]
  * @param {number} [opts.zIndex]
- * @param {object} [opts.fur]        ShellFur options (default { shells: 8 })
+ * @param {object} [opts.fur]        ShellFur options (default { shells: 14 })
+ * @param {string} [opts.outfit]     'auto' (Christmas outfit in season, default), 'christmas' or 'none'
+ * @param {object} [opts.outfitUrls] where the outfit files are, if not next to the model: { christmas: url }
+ * @param {boolean} [opts.watchPointer] eyes and head follow the mouse over the page (default true)
  * @param {number} [opts.turn]       yaw in radians; negative turns the mascot towards the page
  * @param {string} [opts.dracoDecoderPath]
  */
@@ -83,7 +86,10 @@ export function createSimMascot({
   right = 12,
   bottom = 0,
   zIndex = 2147483000,
-  fur = { shells: 8 },
+  fur = { shells: 14 },
+  outfit = 'auto',
+  outfitUrls,
+  watchPointer = true,
   turn = -0.35,
   dracoDecoderPath,
 } = {}) {
@@ -120,7 +126,7 @@ export function createSimMascot({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping; // keeps the fur and hoodie saturated
-    renderer.toneMappingExposure = 0.8;
+    renderer.toneMappingExposure = 0.9;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.setAttribute('aria-hidden', 'true');
     renderer.domElement.addEventListener('click', () => hide());
@@ -156,14 +162,28 @@ export function createSimMascot({
     camera.position.set(0.38, 0.80, 2.75);
     camera.lookAt(0.13, 0.56, 0);
 
-    sim = await loadSquirrel(modelUrl, { fur: { maxShells: fur.shells ?? 8, ...fur }, dracoDecoderPath });
+    sim = await loadSquirrel(modelUrl, { fur: { maxShells: fur.shells ?? 14, ...fur }, dracoDecoderPath, outfit, outfitUrls });
     sim.model.rotation.y = turn;
     scene.add(sim.model);
     renderer.compile(scene, camera); // no shader-compile hitch on the first visible frame
   }
 
+  // where the mouse is, as a point in front of the squirrel
+  const pointer = { x: 0, y: 0, at: -1e9 };
+  const gaze = new THREE.Vector3();
+  const onPointer = (e) => Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() });
+  if (watchPointer) window.addEventListener('pointermove', onPointer, { passive: true });
+  function look() {
+    if (performance.now() - pointer.at > 3000) return sim.lookAt(null);
+    const box = root.getBoundingClientRect();
+    const x = (pointer.x - (box.left + box.width / 2)) / box.height;
+    const y = (box.top + box.height * 0.42 - pointer.y) / box.height;
+    return sim.lookAt(gaze.set(x * 1.1, 0.72 + y * 0.8, 1.5));
+  }
+
   function frame() {
     raf = requestAnimationFrame(frame);
+    look();
     sim.update(Math.min(clock.getDelta(), 0.05));
     renderer.render(scene, camera);
   }
@@ -245,6 +265,7 @@ export function createSimMascot({
     clearTimeout(hideTimer);
     stopLoop();
     document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pointermove', onPointer);
     if (renderer) {
       renderer.dispose();
       renderer.forceContextLoss();

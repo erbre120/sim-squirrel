@@ -1,20 +1,24 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadSquirrel, type Squirrel } from '../sim/squirrel.js';
+import { loadSquirrel, seasonalOutfit, type OutfitName, type Squirrel } from '../sim/squirrel.js';
+import { createWorld } from '../sim/scene.js';
 
 type Props = {
   modelUrl: string;
   /** fur layers (0 = off); fewer is faster */
   furShells?: number;
-  /** gets the loaded squirrel: call sim.play('SIM_Wave'), move sim.model, ... */
+  /** 'auto' = Christmas outfit and snow in season, everyday squirrel and forest otherwise */
+  outfit?: OutfitName;
+  /** gets the loaded squirrel: call sim.play('SIM_Wave'), sim.goTo(1, 0.5), ... */
   onReady?: (sim: Squirrel) => void;
   className?: string;
 };
 
-/** A full three.js scene with the squirrel, warm/cool character lighting and orbit controls. */
-export default function SquirrelStage({ modelUrl, furShells = 24, onReady, className }: Props) {
+const RANGE = 3.4; // metres: the squirrel stays in the clearing
+
+/** The squirrel in its forest clearing. Click the ground and it walks there; drag to orbit. */
+export default function SquirrelStage({ modelUrl, furShells = 24, outfit = 'auto', onReady, className }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
@@ -27,60 +31,26 @@ export default function SquirrelStage({ modelUrl, furShells = 24, onReady, class
 
     // antialias is required: the soft fur edges use MSAA (alpha-to-coverage)
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping; // keeps the fur and hoodie saturated
-    renderer.toneMappingExposure = 0.8;
+    renderer.toneMappingExposure = 0.92;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#dfe3ea');
-    scene.fog = new THREE.Fog('#dfe3ea', 7, 16);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.6;
+    const winter = (outfit === 'auto' ? seasonalOutfit() : outfit) === 'christmas';
+    const world = createWorld(renderer, scene, { winter });
 
-    // light rig: warm key, lightly cool fill, two back rims; it turns with the camera
-    const rig = new THREE.Group();
-    const aim = new THREE.Object3D();
-    aim.position.set(0, 0.5, 0);
-    rig.add(aim);
-    scene.add(rig);
-    const light = (color: string, intensity: number, x: number, y: number, z: number) => {
-      const l = new THREE.DirectionalLight(color, intensity);
-      l.position.set(x, y, z);
-      l.target = aim;
-      rig.add(l);
-      return l;
-    };
-    const key = light('#ffd8b0', 2.8, -1.5, 2.6, 2.2);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.camera.left = key.shadow.camera.bottom = -1.5;
-    key.shadow.camera.right = key.shadow.camera.top = 1.5;
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.02;
-    light('#dfe6ff', 0.8, 2.0, 1.0, 1.6);
-    light('#fff0dc', 4.0, 1.0, 2.2, -2.6);
-    light('#ffd6b0', 2.5, -1.4, 1.6, -2.2);
-    scene.add(new THREE.HemisphereLight('#eef1f6', '#8a6650', 1.2));
-
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(12, 64).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#eceae6', roughness: 0.95 }),
-    );
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
-    camera.position.set(0.9, 1.05, 3.2);
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
+    camera.position.set(0.75, 0.86, 3.1);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.55, 0);
+    controls.target.set(0.08, 0.5, 0);
     controls.enableDamping = true;
-    controls.minDistance = 0.6;
-    controls.maxDistance = 9;
-    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.enablePan = false;
+    controls.minDistance = 0.7;
+    controls.maxDistance = 7;
+    controls.maxPolarAngle = Math.PI * 0.51;
 
     const resize = () => {
       const w = host.clientWidth || 1;
@@ -93,17 +63,45 @@ export default function SquirrelStage({ modelUrl, furShells = 24, onReady, class
     observer.observe(host);
     resize();
 
+    // click the ground: walk there (a drag only turns the camera)
+    const ray = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    let down: [number, number] | null = null;
+    const onDown = (e: PointerEvent) => {
+      down = [e.clientX, e.clientY];
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!sim || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+      const box = renderer.domElement.getBoundingClientRect();
+      ndc.set(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObject(world.ground)[0];
+      if (!hit) return;
+      const k = Math.min(1, RANGE / Math.max(RANGE, Math.hypot(hit.point.x, hit.point.z)));
+      void sim.goTo(hit.point.x * k, hit.point.z * k, { face: camera.position });
+    };
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointerup', onUp);
+
     const clock = new THREE.Clock();
+    const last = new THREE.Vector3();
+    const eased = new THREE.Vector3();
     renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.05);
-      sim?.update(dt);
-      if (sim) rig.position.copy(sim.model.position);
-      rig.rotation.y = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+      if (sim) {
+        sim.update(dt);
+        eased.lerp(sim.model.position, 1 - Math.exp(-dt * 4)); // the camera strolls along
+        const delta = eased.clone().sub(last);
+        camera.position.add(delta);
+        controls.target.add(delta);
+        last.copy(eased);
+      }
       controls.update();
+      world.update(dt, eased, camera);
       renderer.render(scene, camera);
     });
 
-    loadSquirrel(modelUrl, { fur: { shells: furShells } })
+    loadSquirrel(modelUrl, { fur: { shells: furShells }, outfit })
       .then((loaded) => {
         if (disposed) return;
         sim = loaded;
@@ -116,12 +114,13 @@ export default function SquirrelStage({ modelUrl, furShells = 24, onReady, class
       disposed = true;
       observer.disconnect();
       renderer.setAnimationLoop(null);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointerup', onUp);
       controls.dispose();
-      pmrem.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [modelUrl, furShells]);
+  }, [modelUrl, furShells, outfit]);
 
   return <div ref={hostRef} className={className} />;
 }

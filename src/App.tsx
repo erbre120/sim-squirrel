@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import SquirrelStage from './components/SquirrelStage';
 import { useSimMascot } from './hooks/useSimMascot';
 import { MODELS, useModelUrl } from './sim/models';
-import type { AnimName, MouthStyle, Squirrel } from './sim/squirrel.js';
+import type { AnimName, MouthStyle, OutfitName, Squirrel } from './sim/squirrel.js';
 
 const ANIMS: { name: AnimName; label: string }[] = [
   { name: 'SIM_Idle', label: 'Idle' },
@@ -17,6 +17,8 @@ const ANIMS: { name: AnimName; label: string }[] = [
   { name: 'SIM_Shy', label: 'Shy' },
   { name: 'SIM_Sleep', label: 'Sleep' },
   { name: 'SIM_SixSeven', label: '6-7' },
+  { name: 'SIM_Prowl', label: 'On all fours' },
+  { name: 'SIM_Scamper', label: 'Scamper' },
 ];
 
 export default function App() {
@@ -24,6 +26,7 @@ export default function App() {
   const [sim, setSim] = useState<Squirrel | null>(null);
   const [current, setCurrent] = useState<AnimName>('SIM_Idle');
   const [mouth, setMouth] = useState<MouthStyle>('auto');
+  const [outfit, setOutfit] = useState<OutfitName>('auto');
   const [message, setMessage] = useState('สวัสดีครับ! ยินดีต้อนรับสู่ SIM');
   const greet = useSimMascot();
 
@@ -44,11 +47,11 @@ export default function App() {
     <div className="page">
       <header>
         <h1>SIM Squirrel</h1>
-        <p>Drag to orbit, scroll to zoom. The squirrel in the corner is the greeting widget.</p>
+        <p>Click the ground and SIM walks there. Drag to orbit, scroll to zoom. The squirrel in the corner is the greeting widget.</p>
       </header>
 
       <section className="stage-wrap">
-        {stageUrl && <SquirrelStage className="stage" modelUrl={stageUrl} onReady={setSim} />}
+        {stageUrl && <SquirrelStage className="stage" modelUrl={stageUrl} outfit={outfit} onReady={setSim} />}
         {!sim && <div className="stage-loading">Loading squirrel…</div>}
         <div className="controls">
           {ANIMS.map((a) => (
@@ -77,6 +80,13 @@ export default function App() {
               }}
             >
               {m === 'auto' ? 'Mouth: auto' : m === 'smile' ? 'Smile' : 'Open grin'}
+            </button>
+          ))}
+        </div>
+        <div className="controls mouth">
+          {(['auto', 'christmas', 'none'] as OutfitName[]).map((o) => (
+            <button key={o} className={outfit === o ? 'on' : ''} onClick={() => setOutfit(o)}>
+              {o === 'auto' ? 'Outfit: by date' : o === 'christmas' ? 'Christmas' : 'Everyday'}
             </button>
           ))}
         </div>

@@ -7,10 +7,11 @@ import { useEffect, useState } from 'react';
 export const CDN_BASE = 'https://cdn.jsdelivr.net/gh/erbre120/sim-squirrel@main/public/models/';
 
 export const MODELS = {
-  /** full detail, 6 MB: the 3D stage */
+  /** full detail, about 10 MB: the 3D stage */
   full: 'SIM_Squirrel.glb',
-  /** ~22k vertices, Draco, 0.8 MB: the corner widget */
+  /** light version, Draco: the corner widget */
   widget: 'SIM_Squirrel_widget.glb',
+  // SIM_Christmas.glb (0.1 MB) sits in the same folder; squirrel.js fetches it by itself, in season only
 } as const;
 
 async function isModel(url: string): Promise<boolean> {
