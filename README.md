@@ -18,6 +18,7 @@
 | `src/hooks/useSimMascot.ts` | hook ของวิดเจ็ต คืนค่าเป็นฟังก์ชัน `greet(message, { anim, duration, mouth })` |
 | `src/App.tsx` | หน้าเดโม |
 | `public/models/` | `SIM_Squirrel.glb` (11 MB, ตัวเต็ม), `SIM_Squirrel_widget.glb` (2.5 MB, Draco) และ `SIM_Christmas.glb` (0.1 MB, ชุดคริสต์มาส โหลดเฉพาะช่วงเทศกาล) |
+| `docs/` | หน้าเล่นกับน้องซิมสำหรับนักศึกษา เปิดที่ https://erbre120.github.io/sim-squirrel/ (GitHub Pages) |
 
 ## ขั้นตอน
 
