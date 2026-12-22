@@ -18,6 +18,10 @@ export interface MascotOptions {
   outfitUrls?: Partial<Record<'christmas', string>>;
   /** eyes and head follow the mouse over the page (default true) */
   watchPointer?: boolean;
+  /** canvas pixels per screen pixel (default 1.5, never less than 2 per CSS px; drops by itself on a slow machine) */
+  sharpness?: number;
+  /** overall brightness (default 0.8) */
+  exposure?: number;
   /** yaw in radians; negative turns the mascot towards the page (default -0.35) */
   turn?: number;
   dracoDecoderPath?: string;

@@ -17,7 +17,7 @@
 | `src/components/SquirrelStage.tsx` | component ฉาก 3D (`onReady` จะส่งตัวกระรอกกลับมาให้สั่งงาน) |
 | `src/hooks/useSimMascot.ts` | hook ของวิดเจ็ต คืนค่าเป็นฟังก์ชัน `greet(message, { anim, duration, mouth })` |
 | `src/App.tsx` | หน้าเดโม |
-| `public/models/` | `SIM_Squirrel.glb` (10 MB, ตัวเต็ม), `SIM_Squirrel_widget.glb` (1.8 MB, Draco) และ `SIM_Christmas.glb` (0.1 MB, ชุดคริสต์มาส โหลดเฉพาะช่วงเทศกาล) |
+| `public/models/` | `SIM_Squirrel.glb` (11 MB, ตัวเต็ม), `SIM_Squirrel_widget.glb` (2.5 MB, Draco) และ `SIM_Christmas.glb` (0.1 MB, ชุดคริสต์มาส โหลดเฉพาะช่วงเทศกาล) |
 
 ## ขั้นตอน
 
@@ -70,7 +70,8 @@ Keep src/sim/squirrel.js, src/sim/widget.js and src/sim/scene.js unchanged (they
 use them through their .d.ts types.
 - <SquirrelStage modelUrl onReady={(sim) => ...}> renders the full 3D scene.
   sim.play('SIM_Idle' | 'SIM_Wave' | 'SIM_Walk' | 'SIM_Cheer' | 'SIM_Think' | 'SIM_Curious' | 'SIM_Point'
-           | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep' | 'SIM_SixSeven' | 'SIM_Prowl' | 'SIM_Scamper');
+           | 'SIM_Nod' | 'SIM_Shrug' | 'SIM_Shy' | 'SIM_Sleep' | 'SIM_SixSeven' | 'SIM_Prowl' | 'SIM_Scamper'
+           | 'SIM_Eat' | 'SIM_Wai' | 'SIM_Ultra' | 'SIM_TailFlick' | 'SIM_MiniHeart');
   sim.goTo(x, z) walks there (scampers on all fours when it is far); sim.lookAt(vector3) follows a point;
   sim.setOutfit('auto' | 'christmas' | 'none'): auto = Christmas outfit from 1 Dec to 1 Jan.
   sim.setMouth('auto' | 'smile' | 'grin'): closed smile, the iconic open grin, or auto (grin for SIM_Cheer).

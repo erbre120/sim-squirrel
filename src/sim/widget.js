@@ -13,6 +13,11 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadSquirrel } from './squirrel.js';
 
+const CAM_X = 0.38;
+// how far the camera slides (metres) so that nothing leaves the frame
+const PAN = { SIM_TailFlick: 0.14, SIM_Prowl: -0.14, SIM_Scamper: -0.14 };
+// and how far the mascot turns back to the viewer (radians), so the crossed arms can be seen
+const FACE = { SIM_Ultra: 0.3 };
 const STYLE_ID = 'sim-mascot-style';
 const CSS = `
 .sim-mascot { position: fixed; right: var(--sim-right); bottom: var(--sim-bottom); width: var(--sim-w);
@@ -23,6 +28,7 @@ const CSS = `
 .sim-mascot.is-shown .sim-mascot__stage { transform: translateY(0); }
 .sim-mascot.is-leaving .sim-mascot__stage { transition: transform 420ms cubic-bezier(.55, 0, .75, .2); }
 .sim-mascot canvas { display: block; width: 100%; height: 100%; pointer-events: auto; cursor: pointer; }
+.sim-mascot.is-beaming canvas { -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%); mask-image: linear-gradient(90deg, transparent, #000 26%); }
 .sim-mascot__bubble { position: absolute; right: 50%; bottom: 86%; max-width: min(230px, calc(100vw - 150px)); width: max-content;
   padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #fff; color: #1d2433;
   box-shadow: 0 8px 28px rgba(20, 30, 60, .18); pointer-events: auto; cursor: pointer;
@@ -76,6 +82,9 @@ function contactShadow() {
  * @param {string} [opts.outfit]     'auto' (Christmas outfit in season, default), 'christmas' or 'none'
  * @param {object} [opts.outfitUrls] where the outfit files are, if not next to the model: { christmas: url }
  * @param {boolean} [opts.watchPointer] eyes and head follow the mouse over the page (default true)
+ * @param {number} [opts.sharpness]  canvas pixels per screen pixel (default 1.5, and never less than 2 per CSS px;
+ *                                     it drops by itself on a slow machine)
+ * @param {number} [opts.exposure]   overall brightness (default 0.8)
  * @param {number} [opts.turn]       yaw in radians; negative turns the mascot towards the page
  * @param {string} [opts.dracoDecoderPath]
  */
@@ -90,6 +99,8 @@ export function createSimMascot({
   outfit = 'auto',
   outfitUrls,
   watchPointer = true,
+  sharpness = 1.5,
+  exposure = 0.8,
   turn = -0.35,
   dracoDecoderPath,
 } = {}) {
@@ -123,10 +134,8 @@ export function createSimMascot({
   async function init() {
     renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
     renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping; // keeps the fur and hoodie saturated
-    renderer.toneMappingExposure = 0.9;
+    renderer.toneMappingExposure = exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.setAttribute('aria-hidden', 'true');
     renderer.domElement.addEventListener('click', () => hide());
@@ -136,36 +145,85 @@ export function createSimMascot({
     scene = new THREE.Scene(); // no background: the page shows through
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.6;
+    scene.environmentIntensity = 0.38;
     pmrem.dispose();
     // warm key, lightly cool fill, near-neutral sky, back rims on the fur and ears
     const aim = new THREE.Object3D();
     aim.position.set(0, 0.5, 0);
     scene.add(aim);
     for (const [color, intensity, x, y, z] of [
-      ['#ffd8b0', 2.8, -1.5, 2.6, 2.2],
-      ['#dfe6ff', 0.8, 2.0, 1.0, 1.6],
-      ['#fff0dc', 4.0, 1.0, 2.2, -2.6],
-      ['#ffd6b0', 2.5, -1.4, 1.6, -2.2],
+      ['#ffdcb8', 2.7, -1.5, 2.6, 2.2],
+      ['#e6ebff', 0.55, 2.0, 1.0, 1.6],
+      ['#fff0dc', 2.3, 1.0, 2.2, -2.6],
+      ['#ffd6b0', 1.4, -1.4, 1.6, -2.2],
     ]) {
       const l = new THREE.DirectionalLight(color, intensity);
       l.position.set(x, y, z);
       l.target = aim;
       scene.add(l);
     }
-    scene.add(new THREE.HemisphereLight('#eef1f6', '#8a6650', 1.2));
+    scene.add(new THREE.HemisphereLight('#f3f1ee', '#94735c', 0.95));
     scene.add(contactShadow());
 
     camera = new THREE.PerspectiveCamera(30, width / height, 0.05, 20);
     // framed a little to the right and further back: the big plume tail swings out to the right
     // when the mascot turns towards the page
-    camera.position.set(0.38, 0.80, 2.75);
+    camera.position.set(CAM_X, 0.80, 2.75);
     camera.lookAt(0.13, 0.56, 0);
+
+    fitCanvas();
+    new ResizeObserver(fitCanvas).observe(renderer.domElement); // the page may give it another size
 
     sim = await loadSquirrel(modelUrl, { fur: { maxShells: fur.shells ?? 14, ...fur }, dracoDecoderPath, outfit, outfitUrls });
     sim.model.rotation.y = turn;
     scene.add(sim.model);
     renderer.compile(scene, camera); // no shader-compile hitch on the first visible frame
+  }
+
+  // Sharpness: the canvas follows its real size on screen (page styles, zoom, another monitor) and draws
+  // more pixels than the screen has, so the fine fur and the thin glasses stay crisp. A slow machine
+  // drops back step by step, but only as long as that makes it faster.
+  let sharp = sharpness;
+  let drawn = '';
+  function fitCanvas() {
+    const el = renderer.domElement;
+    const w = el.clientWidth || width;
+    const h = el.clientHeight || height;
+    const ratio = Math.min(Math.max((window.devicePixelRatio || 1) * sharp, (2 * sharp) / sharpness), 4, 1600 / Math.max(w, h));
+    const key = `${w}x${h}@${ratio.toFixed(3)}`;
+    if (key === drawn) return;
+    drawn = key;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (raf) renderer.render(scene, camera); // resizing clears the canvas: fill it again at once
+  }
+  const pace = { frames: 0, time: 0, slow: 0, before: 0, fixed: false, settle: 2 };
+  function watchPace(dt) {
+    if (dt <= 0 || dt > 0.25) return; // a pause, not a slow frame
+    if (pace.settle > 0) {
+      pace.settle -= dt; // the first moments are busy with loading and compiling
+      return;
+    }
+    pace.frames++;
+    pace.time += dt;
+    if (pace.time < 1.5) return;
+    const fps = pace.frames / pace.time;
+    pace.frames = pace.time = 0;
+    if (pace.before && fps < pace.before * 1.15) {
+      // fewer pixels did not make it faster (a battery saver's frame limit, a busy page): keep it sharp
+      sharp = Math.min(sharpness, sharp + 0.25);
+      pace.fixed = true;
+    }
+    pace.before = 0;
+    pace.slow = fps < 26 ? pace.slow + 1 : 0;
+    if (pace.slow >= 2 && sharp > 1 && !pace.fixed) {
+      sharp = Math.max(1, sharp - 0.25);
+      pace.before = fps;
+      pace.slow = 1;
+    }
+    fitCanvas(); // also picks up a change of zoom or monitor
   }
 
   // where the mouse is, as a point in front of the squirrel
@@ -184,12 +242,19 @@ export function createSimMascot({
   function frame() {
     raf = requestAnimationFrame(frame);
     look();
-    sim.update(Math.min(clock.getDelta(), 0.05));
+    const dt = clock.getDelta();
+    // follow the poses that reach further to one side
+    const ease = 1 - Math.exp(-Math.min(dt, 0.05) * 9);
+    camera.position.x += (CAM_X + (PAN[sim.current] ?? 0) - camera.position.x) * ease;
+    sim.model.rotation.y += (turn + (FACE[sim.current] ?? 0) - sim.model.rotation.y) * ease;
+    watchPace(dt);
+    sim.update(Math.min(dt, 0.05));
     renderer.render(scene, camera);
   }
   function startLoop() {
     if (raf || document.hidden) return;
     clock.start();
+    pace.settle = 2;
     raf = requestAnimationFrame(frame);
   }
   function stopLoop() {
@@ -228,6 +293,7 @@ export function createSimMascot({
       shown = true;
       void root.offsetWidth; // let the hidden state paint so the slide-up transition runs
     }
+    root.classList.toggle('is-beaming', anim === 'SIM_Ultra'); // the beam fades out instead of ending at the canvas edge
     root.classList.add('is-shown', 'is-talking');
     return new Promise((resolve) => {
       pending = resolve;

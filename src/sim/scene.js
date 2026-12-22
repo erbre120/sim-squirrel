@@ -69,11 +69,11 @@ export function groundHeight(x, z) {
 const LOOK = {
   summer: {
     top: '#4f93cf', mid: '#a9d0e2', low: '#e6efd8', fog: '#cfe0c4', fogNear: 5, fogFar: 26,
-    sun: '#ffe2b4', sunI: 3.3, sky: '#dcebff', earth: '#6f7a45', hemiI: 1.15, rim: '#fff0d2', rimI: 2.6, env: 0.55,
+    sun: '#ffe2b4', sunI: 3.3, sky: '#dcebff', earth: '#a08a68', hemiI: 1.2, rim: '#fff0d2', rimI: 2.6, env: 0.55,
   },
   winter: {
     top: '#31507f', mid: '#8fa9cf', low: '#f3cdb8', fog: '#b9c6de', fogNear: 5, fogFar: 22,
-    sun: '#ffd9b4', sunI: 2.9, sky: '#dfe9ff', earth: '#a9b4cc', hemiI: 1.25, rim: '#ffe3c8', rimI: 2.8, env: 0.55,
+    sun: '#ffd9b4', sunI: 2.9, sky: '#dfe9ff', earth: '#c3bcc4', hemiI: 1.25, rim: '#ffe3c8', rimI: 2.8, env: 0.55,
   },
 };
 

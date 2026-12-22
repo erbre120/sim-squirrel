@@ -34,10 +34,15 @@ export const ANIMATIONS = [
   'SIM_SixSeven', // the "6 7" meme: paws palm up, bobbing in turn (loops)
   'SIM_Prowl', // walk on all fours (loops)
   'SIM_Scamper', // run on all fours, in bounds like a real squirrel (loops)
+  'SIM_Eat', // nibbles an acorn (loops)
+  'SIM_Wai', // "sawasdee khrap": palms together, a bow
+  'SIM_Ultra', // the hero's crossed-arms beam
+  'SIM_TailFlick', // hops round and swishes its tail
+  'SIM_MiniHeart', // finger heart and a wink, little hearts float up
 ];
 // Loops keep playing until something else is played; the rest are one-shots that fade back to
 // `then` (SIM_Idle by default) when they end.
-const LOOPING = new Set(['SIM_Idle', 'SIM_Walk', 'SIM_Think', 'SIM_Shy', 'SIM_Sleep', 'SIM_SixSeven', 'SIM_Prowl', 'SIM_Scamper']);
+const LOOPING = new Set(['SIM_Idle', 'SIM_Walk', 'SIM_Think', 'SIM_Shy', 'SIM_Sleep', 'SIM_SixSeven', 'SIM_Prowl', 'SIM_Scamper', 'SIM_Eat']);
 // Two mouths ship in the model: the closed smile and the wide open grin. setMouth('auto') (the
 // default) shows the grin for these clips and the smile for everything else.
 export const MOUTHS = ['auto', 'smile', 'grin'];
@@ -103,8 +108,17 @@ function dressMaterials(root) {
     if (!o.isMesh) return;
     o.castShadow = true;
     o.receiveShadow = true;
+    if (/^SIM_Prop/.test(o.name)) o.frustumCulled = false; // props wander far from where they rest
     const name = o.material ? o.material.name : '';
     if (/^M_(Lens|HUD)/.test(name)) o.castShadow = false; // see-through: no shadow
+    if (/^M_Beam/.test(name)) {
+      // a beam of light: a white core in a blue glow, no shadow
+      o.castShadow = o.receiveShadow = false;
+      Object.assign(o.material, { transparent: true, opacity: /Glow/.test(name) ? 0.42 : 0.96, depthWrite: false, toneMapped: false, emissiveIntensity: 1 });
+      o.material.color.set('#000000');
+      o.material.emissive.set(/Glow/.test(name) ? '#45ccff' : '#eefcff');
+      o.renderOrder = /Glow/.test(name) ? 60 : 61; // over the fur
+    }
     if (/^M_(HUD|Gadget_Prism)/.test(name)) {
       // holograms: light only, in the drawings' cyan; tone mapping would bleach it
       Object.assign(o.material, { emissiveIntensity: name === 'M_Gadget_Prism' ? 0.75 : 1.15, opacity: name === 'M_Gadget_Prism' ? 0.6 : 1, toneMapped: false });
@@ -118,7 +132,7 @@ function dressMaterials(root) {
       o.material = physical(o.material, { roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 });
     } else if (/^M_(Hoodie|Xmas_Cloth)/.test(name)) {
       // brushed cotton: light catches the fuzz where the cloth turns away
-      o.material = physical(o.material, { sheen: 0.6, sheenRoughness: 0.5, sheenColor: o.material.color.clone().lerp(new THREE.Color(/Hoodie/.test(name) ? '#8fb0e0' : '#ffffff'), 0.35) });
+      o.material = physical(o.material, { sheen: /Hoodie/.test(name) ? 0.3 : 0.6, sheenRoughness: 0.5, sheenColor: o.material.color.clone().lerp(new THREE.Color(/Hoodie/.test(name) ? '#8fb0e0' : '#ffffff'), 0.35) });
     } else if (/^M_Gadget_(Housing|Bezel)/.test(name)) {
       o.material.envMapIntensity = 2.0; // brushed metal: bright silver and gold, as drawn
     }
@@ -454,7 +468,7 @@ const _v3 = new THREE.Vector3();
 const _e = new THREE.Euler();
 
 // how far the gaze may take over while a clip plays (clips that act with the head keep it)
-const GAZE = { SIM_Idle: 1, SIM_Walk: 0.7, SIM_Prowl: 0.5, SIM_Scamper: 0.25, SIM_Wave: 0.6, SIM_Cheer: 0.3, SIM_SixSeven: 0.5, SIM_Shrug: 0.4 };
+const GAZE = { SIM_Idle: 1, SIM_Walk: 0.7, SIM_Prowl: 0.5, SIM_Scamper: 0.25, SIM_Wave: 0.6, SIM_Cheer: 0.3, SIM_SixSeven: 0.5, SIM_Shrug: 0.4, SIM_MiniHeart: 0.4 };
 
 /** a damped spring that chases a target value; semi-implicit, stable at any frame rate */
 class Spring {
@@ -855,9 +869,9 @@ export class ShellFur {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFurLen = furLen;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vFurLen;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(1.0, 0.5, smoothstep(0.0006, 0.005, vFurLen));');
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat pale = smoothstep(0.20, 0.55, diffuseColor.g);\ndiffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.5), vec3(0.98, 0.92, 0.84), pale), smoothstep(0.0006, 0.005, vFurLen));');
     };
-    mat.customProgramCacheKey = () => 'sim-fur-skin-v4';
+    mat.customProgramCacheKey = () => 'sim-fur-skin-v5';
     this.skins.set(base, mat);
     this.skins.set(mat, mat);
     return mat;
@@ -940,6 +954,7 @@ varying vec3 vFurT;
 varying vec3 vFurDir;
 vec3 furRnd;
 vec4 furTuft;
+float furPale;
 vec3 furHash(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -977,17 +992,21 @@ if (furA < 0.02) discard;`,
           '#include <color_fragment>',
           `#include <color_fragment>
 float near = 1.0 - smoothstep(0.6, 2.2, aa);   // strand-to-strand differences, only where strands can be seen
-diffuseColor.rgb *= mix(0.46, 1.24, smoothstep(0.0, 0.7, uShellT));          // little light reaches the roots
-diffuseColor.rgb *= 1.0 + near * (furRnd.x - 0.5) * 0.36;
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + 0.03, near * step(0.86, furRnd.y) * uShellT);
-diffuseColor.rgb *= 0.72 + 0.56 * furTuft.w;                                 // locks: lighter on the crest, darker between
-diffuseColor.rgb *= vec3(1.04, 1.14, 1.10);
+// cream fur is kept clean like a plush toy: light passes through pale hair, so its shade is soft and warm,
+// and neighbouring strands match. Russet fur keeps its dark roots and lively streaks.
+furPale = smoothstep(0.20, 0.55, diffuseColor.g);
+float lively = 1.0 - 0.85 * furPale;
+diffuseColor.rgb *= mix(mix(vec3(0.46), vec3(0.94, 0.86, 0.76), furPale), vec3(mix(1.24, 1.10, furPale)), smoothstep(0.0, 0.7, uShellT)); // little light reaches the roots
+diffuseColor.rgb *= 1.0 + near * lively * (furRnd.x - 0.5) * 0.36;
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + 0.03, near * lively * step(0.86, furRnd.y) * uShellT);
+diffuseColor.rgb *= mix(0.72 + 0.56 * furTuft.w, 0.95 + 0.10 * furTuft.w, furPale);                                 // locks: lighter on the crest, darker between
+diffuseColor.rgb *= mix(vec3(1.04, 1.14, 1.10), vec3(1.03, 1.05, 1.12), furPale);
 diffuseColor.a = sqrt(furA); // coverage x blend = furA`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
-normal = normalize(normal + (furRnd - 0.5) * 0.55 * near + (furTuft.xyz - 0.5) * 0.5);  // every strand catches the light its own way`,
+normal = normalize(normal + ((furRnd - 0.5) * 0.55 * near + (furTuft.xyz - 0.5) * 0.5) * (1.0 - 0.7 * furPale));  // every strand catches the light its own way`,
         )
         .replace(
           '#include <lights_fragment_end>',
@@ -1013,7 +1032,7 @@ float furRim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPositi
 totalEmissiveRadiance += uRim * furRim * (0.2 + 0.8 * uShellT) * diffuseColor.rgb;`,
         );
     };
-    mat.customProgramCacheKey = () => 'sim-shell-fur-v5';
+    mat.customProgramCacheKey = () => 'sim-shell-fur-v6';
     return mat;
   }
 }
