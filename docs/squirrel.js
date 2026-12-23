@@ -568,7 +568,8 @@ class Life {
         chain.push({ bone: b, len: axis.length(), axis: axis.normalize(), rest: b.quaternion.clone(), cur: null, old: null });
       }
       const cloth = /^scarf/.test(first.name);
-      this.chains.push({ chain, stiff: cloth ? 28 : 46, drag: cloth ? 3.2 : 4.2, droop: cloth ? 1 : 0.5 });
+      // the hat is thick felt: it follows the head, tips over a little and settles at once; the scarf hangs loose
+      this.chains.push({ chain, ...(cloth ? { stiff: 28, drag: 3.2, droop: 1, reach: Infinity } : { stiff: 70, drag: 50, droop: 0.3, reach: 0.07 }) });
     }
   }
 
@@ -607,6 +608,10 @@ class Life {
           const inside = n.cur.clone().sub(goal).dot(out);
           if (inside < 0) n.cur.addScaledVector(out, -inside);
           n.cur.sub(head).setLength(n.len).add(head);
+          // and never further than `reach` (radians) off its rest direction
+          const off = n.cur.clone().sub(goal);
+          const max = c.reach * n.len;
+          if (off.length() > max) n.cur.copy(goal).add(off.setLength(max));
         }
         const dir = n.cur.clone().sub(head).normalize();
         const swing = new THREE.Quaternion().setFromUnitVectors(rest, dir);
